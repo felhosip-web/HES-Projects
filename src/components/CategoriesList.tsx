@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Transaction, Category } from '../types';
 import { LucideIcon } from './LucideIcon';
-import { Sparkles, AlertTriangle, Edit2, Check, X, PlusCircle, Trash2 } from 'lucide-react';
+import { Sparkles, AlertTriangle, Edit2, Check, X, PlusCircle, Trash2, FileText, List } from 'lucide-react';
 import { useTranslation } from '../i18n';
 
 interface CategoriesListProps {
@@ -12,6 +12,7 @@ interface CategoriesListProps {
 
 export const CategoriesList: React.FC<CategoriesListProps> = ({ transactions, categories, onUpdateCategories }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [viewMode, setViewMode] = useState<'progress' | 'table'>('progress');
   const [editingCategories, setEditingCategories] = useState<Category[]>([...categories]);
   const { t, language } = useTranslation();
 
@@ -179,19 +180,29 @@ export const CategoriesList: React.FC<CategoriesListProps> = ({ transactions, ca
             <p className="text-xs text-slate-400">{t('cat_list_desc')}</p>
           </div>
         </div>
-        <button
-          onClick={() => {
-            setEditingCategories([...categories]);
-            setIsEditing(true);
-          }}
-          className="text-slate-400 hover:text-emerald-400 p-1.5 rounded-lg hover:bg-emerald-500/10 transition-colors"
-          title="Szerkesztés"
-        >
-          <Edit2 size={16} />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setViewMode(viewMode === 'progress' ? 'table' : 'progress')}
+            className="text-slate-400 hover:text-emerald-400 p-1.5 rounded-lg hover:bg-emerald-500/10 transition-colors"
+            title={viewMode === 'progress' ? t('cat_list_view_table') : t('cat_list_view_progress')}
+          >
+            {viewMode === 'progress' ? <FileText size={16} /> : <List size={16} />}
+          </button>
+          <button
+            onClick={() => {
+              setEditingCategories([...categories]);
+              setIsEditing(true);
+            }}
+            className="text-slate-400 hover:text-emerald-400 p-1.5 rounded-lg hover:bg-emerald-500/10 transition-colors"
+            title="Szerkesztés"
+          >
+            <Edit2 size={16} />
+          </button>
+        </div>
       </div>
 
       {categoryBudgets.length > 0 ? (
+        viewMode === 'progress' ? (
         <div className="space-y-4">
           {categoryBudgets.map((budget) => {
             const isOverBudget = budget.spent > budget.limit;
@@ -242,6 +253,50 @@ export const CategoriesList: React.FC<CategoriesListProps> = ({ transactions, ca
             );
           })}
         </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-800 text-[10px] sm:text-[11px] text-slate-400 uppercase font-bold tracking-wider">
+                  <th className="pb-3 pl-2">{t('table_col_category')}</th>
+                  <th className="pb-3 px-2 text-right">{t('table_col_spent')}</th>
+                  <th className="pb-3 px-2 text-right">{t('table_col_limit')}</th>
+                  <th className="pb-3 pr-2 pl-2 text-right">{t('table_col_remaining')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {categoryBudgets.map((budget) => {
+                  const isOverBudget = budget.spent > budget.limit;
+                  const remaining = budget.limit - budget.spent;
+
+                  return (
+                    <tr key={budget.name} className="hover:bg-slate-800/20 transition-colors">
+                      <td className="py-3 pl-2">
+                        <div className="flex items-center gap-2">
+                          <span className="p-1 rounded-lg bg-slate-950 flex items-center justify-center border border-slate-800/80" style={{ color: budget.color }}>
+                            <LucideIcon name={budget.icon} size={14} />
+                          </span>
+                          <span className="font-bold text-slate-200 text-[10px] sm:text-xs truncate max-w-[80px] sm:max-w-[120px]" title={budget.name}>{budget.name}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-2 text-right text-[10px] sm:text-xs font-mono text-slate-300 whitespace-nowrap">
+                        {formatCurrency(budget.spent)}
+                      </td>
+                      <td className="py-3 px-2 text-right text-[10px] sm:text-xs font-mono text-slate-400 whitespace-nowrap">
+                        {formatCurrency(budget.limit)}
+                      </td>
+                      <td className="py-3 pr-2 pl-2 text-right text-[10px] sm:text-xs font-mono font-bold whitespace-nowrap">
+                        <span className={isOverBudget ? 'text-rose-400' : 'text-emerald-400'}>
+                          {isOverBudget ? '' : '+'}{formatCurrency(remaining)}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
       ) : (
         <div className="text-center py-8 border border-dashed border-slate-800 rounded-xl">
           <Sparkles size={24} className="text-slate-600 mb-2" />
