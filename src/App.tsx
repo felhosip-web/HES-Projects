@@ -21,6 +21,7 @@ function AppContent() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showTableAddForm, setShowTableAddForm] = useState<{show: boolean, category?: string, date?: string}>({show: false});
 
   const reloadData = async () => {
     try {
@@ -155,7 +156,7 @@ function AppContent() {
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-black text-slate-100 tracking-tight">{t('app_title')}</h1>
                 <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider font-mono">
-                  v1.2
+                  v1.3
                 </span>
               </div>
               <p className="text-xs text-slate-400">{t('app_desc')}</p>
@@ -199,8 +200,33 @@ function AppContent() {
               transactions={transactions}
               categories={categories}
               onDeleteTransaction={handleDeleteTransaction}
+              onAddTransaction={(category, date) => setShowTableAddForm({show: true, category, date})}
             />
           </div>
+
+          {/* Table View Quick Add Modal */}
+          {showTableAddForm.show && (
+            <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl w-full max-w-md">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="font-semibold text-slate-100 text-lg">Új tétel</h3>
+                  <button onClick={() => setShowTableAddForm({show: false})} className="text-slate-500 hover:text-slate-300">
+                    <Sparkles size={20} className="opacity-0" />
+                  </button>
+                </div>
+                <TransactionForm
+                  categories={categories}
+                  onSubmit={(tx) => {
+                    handleAddTransaction(tx);
+                    setShowTableAddForm({show: false});
+                  }}
+                  onClose={() => setShowTableAddForm({show: false})}
+                  initialCategory={showTableAddForm.category}
+                  initialDate={showTableAddForm.date}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Quick Input Forms and Budgets Section - 4/12 Columns */}
           <div className="lg:col-span-4 space-y-6">

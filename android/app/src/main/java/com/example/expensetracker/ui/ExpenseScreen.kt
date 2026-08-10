@@ -15,6 +15,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -117,6 +126,9 @@ fun ExpenseScreen(
 
     // Dialog state for delete confirmation
     var transactionToDelete by remember { mutableStateOf<ExpenseEntity?>(null) }
+    var viewMode by remember { mutableStateOf("list") } // "list" or "table"
+    var prefillCategory by remember { mutableStateOf<String?>(null) }
+    var prefillDate by remember { mutableStateOf<String?>(null) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
 
     val totalIncome = expenses.filter { it.type == "income" }.sumOf { it.amount }
@@ -380,6 +392,29 @@ fun ExpenseScreen(
                     }
                 }
 
+                // View Mode Toggle (List / Table)
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).background(appTheme.cardBackground, RoundedCornerShape(8.dp)),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Button(
+                            onClick = { viewMode = "list" },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (viewMode == "list") appTheme.primary else Color.Transparent),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Lista", color = if (viewMode == "list") Color.White else appTheme.textColor)
+                        }
+                        Button(
+                            onClick = { viewMode = "table" },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (viewMode == "table") appTheme.primary else Color.Transparent),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Táblázat", color = if (viewMode == "table") Color.White else appTheme.textColor)
+                        }
+                    }
+                }
+
                 // Transactions List
                 val filteredExpenses = expenses.filter {
                     val matchesSearch = it.description.contains(searchQuery, ignoreCase = true) ||
@@ -482,17 +517,133 @@ fun ExpenseScreen(
                 item { Spacer(modifier = Modifier.height(80.dp)) }
             }
         }
+        if (viewMode == "table") {
+            // Table View
+            val monthsSet = mutableSetOf<String>()
+            val tableData = mutableMapOf<String, MutableMap<String, MutableList<ExpenseEntity>>>()
+
+            dynamicCategories.forEach { cat ->
+                tableData[cat.name] = mutableMapOf()
+            }
+
+            expenses.forEach { tx ->
+                // Make sure we have yyyy-MM
+                val monthStr = if (tx.date.length >= 7) tx.date.substring(0, 7) else tx.date
+                monthsSet.add(monthStr)
+
+                if (!tableData.containsKey(tx.category)) tableData[tx.category] = mutableMapOf()
+                if (!tableData[tx.category]!!.containsKey(monthStr)) tableData[tx.category]!![monthStr] = mutableListOf()
+                tableData[tx.category]!![monthStr]!!.add(tx)
+            }
+
+            val sortedMonths = monthsSet.sortedDescending()
+
+            if (expenses.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.no_recent_transactions), color = appTheme.secondaryTextColor)
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(vertical = 8.dp)
+                    ) {
+                        // Header
+                        Column {
+                            // Empty corner cell
+                            Box(modifier = Modifier.size(width = 120.dp, height = 40.dp).border(1.dp, appTheme.outlineColor))
+
+                            // Category rows
+                            dynamicCategories.forEach { cat ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 120.dp, height = 80.dp)
+                                        .border(1.dp, appTheme.outlineColor)
+                                        .background(appTheme.cardBackground)
+                                        .padding(8.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Text(cat.name, color = appTheme.textColor, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                }
+                            }
+                        }
+
+                        // Month columns
+                        sortedMonths.forEach { month ->
+                            Column {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 160.dp, height = 40.dp)
+                                        .border(1.dp, appTheme.outlineColor)
+                                        .background(appTheme.cardBackground),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(month, color = appTheme.primary, fontWeight = FontWeight.Bold)
+                                }
+
+                                dynamicCategories.forEach { cat ->
+                                    val cellTxs = tableData[cat.name]?.get(month) ?: emptyList()
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 160.dp, height = 80.dp)
+                                            .border(1.dp, appTheme.outlineColor)
+                                            .clickable {
+                                                val dateToPreFill = if (month == SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())) {
+                                                    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                                                } else {
+                                                    "$month-01"
+                                                }
+                                                prefillCategory = cat.name
+                                                prefillDate = dateToPreFill
+                                                showAddDialog = true
+                                            }
+                                            .padding(4.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .verticalScroll(rememberScrollState())
+                                        ) {
+                                            cellTxs.forEach { tx ->
+                                                val color = if (tx.type == "income") Color(0xFF10B981) else Color(0xFFF43F5E)
+                                                Text(
+                                                    text = "${tx.description}: ${tx.amount} Ft",
+                                                    color = color,
+                                                    fontSize = 10.sp,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showAddDialog) {
         AddTransactionDialog(
-            onDismiss = { showAddDialog = false },
+            onDismiss = {
+                showAddDialog = false
+                prefillCategory = null
+                prefillDate = null
+            },
             onSave = { desc, amount, type, cat, date, notes ->
                 viewModel.addExpense(desc, amount, type, cat, date, notes)
                 showAddDialog = false
+                prefillCategory = null
+                prefillDate = null
             },
             appTheme = appTheme,
-            dynamicCategories = dynamicCategories
+            dynamicCategories = dynamicCategories,
+            initialCategory = prefillCategory,
+            initialDate = prefillDate
         )
     }
 
@@ -529,7 +680,9 @@ fun AddTransactionDialog(
     onDismiss: () -> Unit,
     onSave: (String, Double, String, String, String, String?) -> Unit,
     appTheme: ThemeConfig,
-    dynamicCategories: List<CategoryData>
+    dynamicCategories: List<CategoryData>,
+    initialCategory: String? = null,
+    initialDate: String? = null
 ) {
     var description by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
@@ -539,11 +692,13 @@ fun AddTransactionDialog(
         dynamicCategories.filter { it.type == "both" || it.type == type }
     }
 
-    var category by remember { mutableStateOf(filteredCategories.firstOrNull()?.name ?: "Egyéb") }
+    var category by remember { mutableStateOf(initialCategory ?: filteredCategories.firstOrNull()?.name ?: "Egyéb") }
     var notes by remember { mutableStateOf("") }
 
+    var date by remember { mutableStateOf(initialDate ?: SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())) }
+    var showDatePicker by remember { mutableStateOf(false) }
     val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    val date = formatter.format(Date())
+    // Date initialized in remember block
 
     LaunchedEffect(type) {
         if (filteredCategories.none { it.name == category }) {
@@ -583,6 +738,61 @@ fun AddTransactionDialog(
                         shape = RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 8.dp, bottomEnd = 8.dp)
                     ) {
                         Text(stringResource(R.string.type_income), color = if (type == "income") Color.White else appTheme.textColor)
+                    }
+                }
+
+
+                // Date Picker
+                OutlinedTextField(
+                    value = date,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.date), color = appTheme.secondaryTextColor) },
+                    modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true },
+                    trailingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, tint = appTheme.secondaryTextColor) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = appTheme.primary,
+                        unfocusedBorderColor = appTheme.outlineColor,
+                        focusedTextColor = appTheme.textColor,
+                        unfocusedTextColor = appTheme.textColor,
+                        disabledTextColor = appTheme.textColor,
+                        disabledBorderColor = appTheme.outlineColor,
+                        disabledLabelColor = appTheme.secondaryTextColor
+                    ),
+                    enabled = false
+                )
+
+                if (showDatePicker) {
+                    val datePickerState = rememberDatePickerState()
+                    DatePickerDialog(
+                        onDismissRequest = { showDatePicker = false },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                datePickerState.selectedDateMillis?.let { utcMillis ->
+                                    // Adjust for local timezone to prevent selecting the previous day
+                                    val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+                                    calendar.timeInMillis = utcMillis
+
+                                    val localCalendar = Calendar.getInstance()
+                                    localCalendar.set(
+                                        calendar.get(Calendar.YEAR),
+                                        calendar.get(Calendar.MONTH),
+                                        calendar.get(Calendar.DAY_OF_MONTH)
+                                    )
+                                    date = formatter.format(localCalendar.time)
+                                }
+                                showDatePicker = false
+                            }) {
+                                Text("OK")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showDatePicker = false }) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                        }
+                    ) {
+                        DatePicker(state = datePickerState)
                     }
                 }
 

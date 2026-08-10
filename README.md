@@ -18,3 +18,10 @@ View your app in AI Studio: https://ai.studio/apps/71125d84-dfbf-4e71-a963-83eec
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+## Changelog
+### v1.3
+- Hozzáadva a dátum választási lehetőség új tétel felvitelekor.
+- Új Táblázatos (Kategória x Hónap) nézet bevezetése a webes és az Android alkalmazásban.
+- A táblázat celláira kattintva (vagy az "Új tétel" gombra nyomva) azonnali, előre kitöltött gyorsfelvitel lehetséges.
+- Hibajavítások és teljesítményoptimalizálás (pl. DatePicker UTC időzóna javítása az Android kliensben).

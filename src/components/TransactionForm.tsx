@@ -8,18 +8,22 @@ interface TransactionFormProps {
   categories: Category[];
   onSubmit: (transaction: Omit<Transaction, 'id'>) => void;
   onClose?: () => void;
+  initialCategory?: string;
+  initialDate?: string;
 }
 
 export const TransactionForm: React.FC<TransactionFormProps> = ({
   categories,
   onSubmit,
   onClose,
+  initialCategory,
+  initialDate,
 }) => {
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [type, setType] = useState<'income' | 'expense'>('expense');
-  const [category, setCategory] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [category, setCategory] = useState(initialCategory || '');
+  const [date, setDate] = useState(initialDate || new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'transfer' | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
