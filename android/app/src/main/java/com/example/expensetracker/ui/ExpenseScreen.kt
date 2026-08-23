@@ -519,6 +519,17 @@ fun ExpenseScreen(
         }
         if (viewMode == "table") {
             // Table View
+            val filteredExpensesTable = expenses.filter {
+                val matchesSearch = it.description.contains(searchQuery, ignoreCase = true) ||
+                                    it.category.contains(searchQuery, ignoreCase = true)
+                val matchesType = when (typeFilter) {
+                    incomeFilterName -> it.type == "income"
+                    expenseFilterName -> it.type == "expense"
+                    else -> true
+                }
+                matchesSearch && matchesType
+            }
+
             val monthsSet = mutableSetOf<String>()
             val tableData = mutableMapOf<String, MutableMap<String, MutableList<ExpenseEntity>>>()
 
@@ -526,7 +537,7 @@ fun ExpenseScreen(
                 tableData[cat.name] = mutableMapOf()
             }
 
-            expenses.forEach { tx ->
+            filteredExpensesTable.forEach { tx ->
                 // Make sure we have yyyy-MM
                 val monthStr = if (tx.date.length >= 7) tx.date.substring(0, 7) else tx.date
                 monthsSet.add(monthStr)
@@ -538,7 +549,7 @@ fun ExpenseScreen(
 
             val sortedMonths = monthsSet.sortedDescending()
 
-            if (expenses.isEmpty()) {
+            if (filteredExpensesTable.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.no_recent_transactions), color = appTheme.secondaryTextColor)
                 }
@@ -609,7 +620,7 @@ fun ExpenseScreen(
                                             cellTxs.forEach { tx ->
                                                 val color = if (tx.type == "income") Color(0xFF10B981) else Color(0xFFF43F5E)
                                                 Text(
-                                                    text = "${tx.description}: ${tx.amount} Ft",
+                                                    text = "${tx.description}: ${if (tx.type == "income") "+" else "-"}${formatHuf(tx.amount)}",
                                                     color = color,
                                                     fontSize = 10.sp,
                                                     maxLines = 1,
