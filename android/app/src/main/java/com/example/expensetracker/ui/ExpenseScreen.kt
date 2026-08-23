@@ -549,7 +549,7 @@ fun ExpenseScreen(
 
             val sortedMonths = monthsSet.sortedDescending()
 
-            if (expenses.isEmpty()) {
+            if (filteredExpensesTable.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.no_recent_transactions), color = appTheme.secondaryTextColor)
                 }
